@@ -4,12 +4,12 @@
 # Peripherals
 
 Integrated
-[] Logging
-
+[+] Logging
+[+] LED
+[+] freeRTOS
 
 Tested
-[] LED Toggling
-[] freeRTOS
+
 [] WiFi
 [] Access Point
 [] RTC

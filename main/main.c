@@ -4,14 +4,38 @@
 #include "led_strip.h"
 #include "driver/rmt_tx.h"
 
-static const char* TAG = "main";
+#include "esp_wifi.h"
+
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define LED_STRIP_GPIO          (48)
 #define LED_STRIP_LED_NUMBERS   (1)
 /* 10MHz resolution */ 
 #define LED_STRIP_RES_HZ        (10 * 1000 * 1000)
 
-static uint8_t s_led_state = 0;
+static const char* TAG = "main";
+
+void led_task(void *pvParameters)
+{
+    led_strip_handle_t led_strip = (led_strip_handle_t)pvParameters;
+    bool led_on = false;
+
+    while (1) {
+        if (led_on) {
+            /* Off */
+            led_strip_set_pixel(led_strip, 0, 0, 0, 0); 
+        } else {
+            /* Red */
+            led_strip_set_pixel(led_strip, 0, 255, 0, 0); 
+        }
+        led_strip_refresh(led_strip);
+
+        led_on = !led_on;
+        /* wait 500 ms */
+        vTaskDelay(pdMS_TO_TICKS(500));  
+    }
+}
 
 void app_main(void)
 {
@@ -43,10 +67,16 @@ void app_main(void)
     ESP_ERROR_CHECK(led_strip_new_rmt_device(&strip_config, &rmt_config, &led_strip));
     ESP_ERROR_CHECK(rmt_enable(led_chan));
 
-    /* Set LED color (RGB) */
-    led_strip_set_pixel(led_strip, 0, 255, 0, 0);  /* Red */
-    led_strip_refresh(led_strip);
+    /* Blink LED with freeRTOS */
+    xTaskCreate(
+    led_task,          /* Task function */
+    "LED Task",        /* Name */
+    2048,              /* Stack size (bytes) */
+    led_strip,         /* Parameter (handle to LED) */
+    5,                 /* Priority */
+    NULL               /* Task handle */
+    );
 
     /* LED - END */
-
 }
+
