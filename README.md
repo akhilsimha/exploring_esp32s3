@@ -12,6 +12,7 @@ Tested
 
 [] WiFi
 [] Access Point
+[] HTTP Server
 [] RTC
 [] BLE
 

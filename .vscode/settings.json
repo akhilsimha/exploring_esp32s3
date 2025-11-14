@@ -10,6 +10,7 @@
     "IDF_TARGET": "esp32s3"
   },
   "files.associations": {
-    "rmt_tx.h": "c"
+    "rmt_tx.h": "c",
+    "esp_http_server.h": "c"
   }
 }
