@@ -11,6 +11,7 @@
   },
   "files.associations": {
     "rmt_tx.h": "c",
-    "esp_http_server.h": "c"
+    "esp_http_server.h": "c",
+    "esp_log.h": "c"
   }
 }

@@ -1,20 +1,18 @@
 # Exploring ESP32S3
 
-
 # Peripherals
-
 Integrated
 [+] Logging
 [+] LED
 [+] freeRTOS
-
-Tested
-
+[+] Access Point
+[+] HTTP Server
 [] WiFi
-[] Access Point
-[] HTTP Server
+
+Pending
 [] RTC
 [] BLE
+[] OTA
 
 
 # References
