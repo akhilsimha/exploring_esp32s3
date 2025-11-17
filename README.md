@@ -10,9 +10,13 @@ Integrated
 [] WiFi
 
 Pending
-[] RTC
 [] BLE
+[] RTC
 [] OTA
+
+Target for the Day
+[] Thingsboard Telemetry
+[] Use assert function
 
 
 # References

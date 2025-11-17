@@ -13,13 +13,14 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "tb_provisioning.h"
+
+#include "credentials.h"
 
 #define LED_STRIP_GPIO          (48)
 #define LED_STRIP_LED_NUMBERS   (1)
 /* 10MHz resolution */ 
 #define LED_STRIP_RES_HZ        (10 * 1000 * 1000)
-
-#define TB_ACCESS_BOARD         "AAAA"
 
 static const char* TAG = "main";
 
@@ -87,6 +88,7 @@ static void wifi_event_handler(void* arg, esp_event_base_t event_base,
     }
 }
 
+/* app_main runs inside a FreeRTOS task called "main" task */
 void app_main(void)
 {
     ESP_LOGI(TAG, "Exploring ESP32S3 Project");
@@ -183,8 +185,8 @@ void app_main(void)
     /* Connect to WiFi */
     wifi_config_t wifi_config_wifi = {
         .sta = {
-            .ssid = "WiFi_Name",
-            .password = "Password",
+            .ssid = WIFI_NAME,
+            .password = WIFI_PASSWORD,
             .threshold.authmode = WIFI_AUTH_WPA2_PSK,
         },
     };
@@ -192,7 +194,7 @@ void app_main(void)
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_config(WIFI_IF_STA, &wifi_config_wifi);
     esp_wifi_start();
-
+    
     xEventGroupWaitBits(wifi_event_group,
                     WIFI_CONNECTED_BIT,
                     false,
@@ -208,79 +210,14 @@ void app_main(void)
 
     ESP_LOGI("wifi", "IP Address after connecting: %s", ip_str);
 
-    /* OTA Update Provisioning */
-    /* ESP32 should send JSON to Thingsboard */
-    const char *provision_payload =
-    "{\"deviceName\":\"DEVICE_NAME\","
-     "\"provisionDeviceKey\":\"ABCD\","
-     "\"provisionDeviceSecret\":\"ABCS\"}";
+    /* Thingsboard Device Provisioning */
+    // tb_start_provisioning();
 
-    esp_http_client_config_t config = {
-        .url = "https://demo.thingsboard.io/api/v1/provision",
-        .crt_bundle_attach = esp_crt_bundle_attach,
-    };
-
-    esp_http_client_handle_t client = esp_http_client_init(&config);
-    esp_http_client_set_method(client, HTTP_METHOD_POST);
-    esp_http_client_set_header(client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(client, provision_payload, strlen(provision_payload));
-
-    char *access_token = TB_ACCESS_BOARD; 
-    esp_err_t err = esp_http_client_perform(client);
-    if (err == ESP_OK) {
-        int status = esp_http_client_get_status_code(client);
-        int content_length = esp_http_client_get_content_length(client);
-
-        ESP_LOGI("PROVISION", "HTTP status: %d, content length: %d", status, content_length);
-
-        // Read the body
-        char buffer[512] = {0}; // Increased size in case JSON is larger
-        int len = esp_http_client_read_response(client, buffer, sizeof(buffer) - 1);
-
-        if (len > 0)
-        {
-            buffer[len] = 0;
-            ESP_LOGI("PROVISION", "Reply body: %s", buffer);
-
-            // // Parse JSON to extract access token
-            // cJSON *root = cJSON_Parse(buffer);
-            // if (root)
-            // {
-            //     cJSON *cred = cJSON_GetObjectItem(root, "accessToken"); // ThingsBoard uses "accessToken"
-            //     if (cJSON_IsString(cred) && cred->valuestring != NULL)
-            //     {
-            //         ESP_LOGI("PROVISION", "Access Token: %s", cred->valuestring);
-            //         access_token = cred->valuestring;
-
-            //         // TODO: Save access_token to NVS if you want persistence
-            //     }
-            //     else
-            //     {
-            //         ESP_LOGE("PROVISION", "Failed to get accessToken from JSON");
-            //     }
-            //     cJSON_Delete(root);
-            // }
-            // else
-            // {
-            //     ESP_LOGE("PROVISION", "Failed to parse JSON response");
-            // }
-        }
-        else
-        {
-            ESP_LOGE("PROVISION", "Body read error, len=%d", len);
-        }
-    }
-    else
-    {
-        ESP_LOGE("PROVISION", "Provisioning failed: %s", esp_err_to_name(err));
-    }
-
-    esp_http_client_cleanup(client);
-
+    
     /* Data Telemetry */
     char telemetry_url[128];
     snprintf(telemetry_url, sizeof(telemetry_url),
-            "https://demo.thingsboard.io/api/v1/%s/telemetry", access_token);
+            "https://demo.thingsboard.io/api/v1/%s/telemetry", TB_ACCESS_TOKEN);
 
     const char *telemetry_payload = "{\"temperature\":25.4}";
 
@@ -310,7 +247,6 @@ void app_main(void)
     } else {
         ESP_LOGE("TELEMETRY", "Failed to send telemetry: %s", esp_err_to_name(tel_err));
     }
-
     esp_http_client_cleanup(telemetry_client);
     /* End of Data Telemetry*/
     
@@ -325,7 +261,4 @@ void app_main(void)
     // );
 
     /* LED - END */
-
-    
 }
-
