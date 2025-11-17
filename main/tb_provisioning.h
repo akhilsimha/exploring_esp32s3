@@ -3,10 +3,13 @@
 
 #include <stdbool.h>
 
-/* Translator for C++ */
+/* Translator for C++*/
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+
+static char access_token_cache[64] = {0};
 
 // Start the provisioning task
 void tb_start_provisioning(void);

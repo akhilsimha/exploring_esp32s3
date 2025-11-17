@@ -24,6 +24,7 @@
 
 static const char* TAG = "main";
 
+
 void led_task(void *pvParameters)
 {
     led_strip_handle_t led_strip = (led_strip_handle_t)pvParameters;
@@ -211,43 +212,45 @@ void app_main(void)
     ESP_LOGI("wifi", "IP Address after connecting: %s", ip_str);
 
     /* Thingsboard Device Provisioning */
-    // tb_start_provisioning();
+    /* TODO: Only do provisioning if not in device list */
+    tb_start_provisioning();
 
-    
+
     /* Data Telemetry */
-    char telemetry_url[128];
-    snprintf(telemetry_url, sizeof(telemetry_url),
-            "https://demo.thingsboard.io/api/v1/%s/telemetry", TB_ACCESS_TOKEN);
+    // char telemetry_url[128];
+    // snprintf(telemetry_url, sizeof(telemetry_url),
+    //         "https://demo.thingsboard.io/api/v1/%s/telemetry", access_token_cache);
 
-    const char *telemetry_payload = "{\"temperature\":25.4}";
+    // const char *telemetry_payload = "{\"temperature\":25.4}";
 
-    esp_http_client_config_t telemetry_config = {
-        .url = telemetry_url,
-        .crt_bundle_attach = esp_crt_bundle_attach,
-    };
+    // esp_http_client_config_t telemetry_config = {
+    //     .url = telemetry_url,
+    //     .crt_bundle_attach = esp_crt_bundle_attach,
+    // };
 
-    esp_http_client_handle_t telemetry_client = esp_http_client_init(&telemetry_config);
-    esp_http_client_set_method(telemetry_client, HTTP_METHOD_POST);
-    esp_http_client_set_header(telemetry_client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(telemetry_client, telemetry_payload, strlen(telemetry_payload));
+    // esp_http_client_handle_t telemetry_client = esp_http_client_init(&telemetry_config);
+    // esp_http_client_set_method(telemetry_client, HTTP_METHOD_POST);
+    // esp_http_client_set_header(telemetry_client, "Content-Type", "application/json");
+    // esp_http_client_set_post_field(telemetry_client, telemetry_payload, strlen(telemetry_payload));
 
-    esp_err_t tel_err = esp_http_client_perform(telemetry_client);
-    if (tel_err == ESP_OK) {
-        int status = esp_http_client_get_status_code(telemetry_client);
-        int content_length = esp_http_client_get_content_length(telemetry_client);
-        ESP_LOGI("TELEMETRY", "Status = %d, content_length = %d", status, content_length);
+    // esp_err_t tel_err = esp_http_client_perform(telemetry_client);
+    // if (tel_err == ESP_OK) {
+    //     int status = esp_http_client_get_status_code(telemetry_client);
+    //     int content_length = esp_http_client_get_content_length(telemetry_client);
+    //     ESP_LOGI("TELEMETRY", "Status = %d, content_length = %d", status, content_length);
 
-        // Read the body (if any)
-        char buffer[128] = {0};
-        int len = esp_http_client_read_response(telemetry_client, buffer, sizeof(buffer) - 1);
-        if (len > 0) {
-            buffer[len] = 0;
-            ESP_LOGI("TELEMETRY", "Reply body: %s", buffer);
-        }
-    } else {
-        ESP_LOGE("TELEMETRY", "Failed to send telemetry: %s", esp_err_to_name(tel_err));
-    }
-    esp_http_client_cleanup(telemetry_client);
+    //     /* Read the body */ 
+    //     char buffer[128] = {0};
+    //     int len = esp_http_client_read_response(telemetry_client, buffer, sizeof(buffer) - 1);
+    //     if (len > 0) {
+    //         buffer[len] = 0;
+    //         ESP_LOGI("TELEMETRY", "Reply body: %s", buffer);
+    //     }
+    // } else {
+    //     ESP_LOGE("TELEMETRY", "Failed to send telemetry: %s", esp_err_to_name(tel_err));
+    // }
+    // esp_http_client_cleanup(telemetry_client);
+
     /* End of Data Telemetry*/
     
     /* Blink LED with freeRTOS */
