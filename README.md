@@ -13,6 +13,7 @@ Pending
 [] BLE
 [] RTC
 [] OTA
+[] Watchdog Timer
 
 Target for the Day
 [] Thingsboard Telemetry

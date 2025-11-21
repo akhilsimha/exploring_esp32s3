@@ -16,6 +16,9 @@
     "freertos.h": "c",
     "esp_crt_bundle.h": "c",
     "task.h": "c",
-    "led_strip.h": "c"
-  }
+    "led_strip.h": "c",
+    "stdio.h": "c",
+    "stdint.h": "c"
+  },
+  "idf.portWin": "COM8"
 }

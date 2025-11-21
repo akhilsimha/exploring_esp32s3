@@ -139,76 +139,76 @@ static void tb_provision_task(void *arg)
         tb_send_telemetry(); 
         vTaskDelete(NULL);
         return;
-    }
-
-    /* Prepare Provisioning Request Payload  */
-    memset(prov_response_buffer, 0, TB_PROV_RESPONSE_BUFFER_SIZE);
-    char payload[256];
-    snprintf(payload, sizeof(payload),
-        "{"
-            "\"deviceName\":\"%s\","
-            "\"provisionDeviceKey\":\"%s\","
-            "\"provisionDeviceSecret\":\"%s\""
-        "}",
-        TB_DEVICE_NAME,
-        TB_PRIVATE_KEY,
-        TB_DEVICE_SECRET
-    );
-
-    /* Configure and Perform HTTP Request */
-    esp_http_client_config_t cfg = {
-        .url = "https://demo.thingsboard.io/api/v1/provision",
-        .crt_bundle_attach = esp_crt_bundle_attach,
-        .event_handler = _http_event_handler,      
-        .user_data = prov_response_buffer,     
-    };
-
-    esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    esp_http_client_set_method(client, HTTP_METHOD_POST);
-    esp_http_client_set_header(client, "Content-Type", "application/json");
-    esp_http_client_set_post_field(client, payload, strlen(payload));
-
-    ESP_LOGI(TAG, "Sending provisioning request...");
-    esp_err_t err = esp_http_client_perform(client);
-
-    /* Handle Response and Parse Token */
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "HTTP perform failed: %s", esp_err_to_name(err));
     } else {
-        int status_code = esp_http_client_get_status_code(client);
-        
-        if (status_code != 200) {
-            ESP_LOGE(TAG, "Provisioning failed! HTTP Status Code: %d", status_code);
-            /* Error body is in prov_response_buffer */ 
-            ESP_LOGE(TAG, "Error body: %s", prov_response_buffer); 
+        /* Prepare Provisioning Request Payload  */
+        memset(prov_response_buffer, 0, TB_PROV_RESPONSE_BUFFER_SIZE);
+        char payload[256];
+        snprintf(payload, sizeof(payload),
+            "{"
+                "\"deviceName\":\"%s\","
+                "\"provisionDeviceKey\":\"%s\","
+                "\"provisionDeviceSecret\":\"%s\""
+            "}",
+            TB_DEVICE_NAME,
+            TB_PRIVATE_KEY,
+            TB_DEVICE_SECRET
+        );
+
+        /* Configure and Perform HTTP Request */
+        esp_http_client_config_t cfg = {
+            .url = "https://demo.thingsboard.io/api/v1/provision",
+            .crt_bundle_attach = esp_crt_bundle_attach,
+            .event_handler = _http_event_handler,      
+            .user_data = prov_response_buffer,     
+        };
+
+        esp_http_client_handle_t client = esp_http_client_init(&cfg);
+        esp_http_client_set_method(client, HTTP_METHOD_POST);
+        esp_http_client_set_header(client, "Content-Type", "application/json");
+        esp_http_client_set_post_field(client, payload, strlen(payload));
+
+        ESP_LOGI(TAG, "Sending provisioning request...");
+        esp_err_t err = esp_http_client_perform(client);
+
+        /* Handle Response and Parse Token */
+        if (err != ESP_OK) {
+            ESP_LOGE(TAG, "HTTP perform failed: %s", esp_err_to_name(err));
         } else {
-            ESP_LOGI(TAG, "Provisioning successful. Reply: %s", prov_response_buffer);
-
-            /* Parse JSON from prov_response_buffer */ 
-            cJSON *root = cJSON_Parse(prov_response_buffer);
-            if (root) {
-                cJSON *tok = cJSON_GetObjectItem(root, "credentialsValue");
-                if (cJSON_IsString(tok)) {
-                    /* Token Found, Store and save */ 
-                    strncpy(access_token_cache, tok->valuestring, sizeof(access_token_cache) - 1);
-                    provisioned = true;
-                    ESP_LOGI(TAG, "Provisioned token: %s", access_token_cache);
-                    save_token_to_nvs(access_token_cache);
-                    
-                    // tb_send_telemetry(); /* Send first telemetry with new token */ 
-
-                } else {
-                    ESP_LOGE(TAG, "Token not found in response! JSON lacks 'credentialsValue'.");
-                }
-                cJSON_Delete(root);
+            int status_code = esp_http_client_get_status_code(client);
+            
+            if (status_code != 200) {
+                ESP_LOGE(TAG, "Provisioning failed! HTTP Status Code: %d", status_code);
+                /* Error body is in prov_response_buffer */ 
+                ESP_LOGE(TAG, "Error body: %s", prov_response_buffer); 
             } else {
-                ESP_LOGE(TAG, "JSON parse failed for empty or invalid response.");
+                ESP_LOGI(TAG, "Provisioning successful. Reply: %s", prov_response_buffer);
+
+                /* Parse JSON from prov_response_buffer */ 
+                cJSON *root = cJSON_Parse(prov_response_buffer);
+                if (root) {
+                    cJSON *tok = cJSON_GetObjectItem(root, "credentialsValue");
+                    if (cJSON_IsString(tok)) {
+                        /* Token Found, Store and save */ 
+                        strncpy(access_token_cache, tok->valuestring, sizeof(access_token_cache) - 1);
+                        provisioned = true;
+                        ESP_LOGI(TAG, "Provisioned token: %s", access_token_cache);
+                        save_token_to_nvs(access_token_cache);
+                        
+                        // tb_send_telemetry(); /* Send first telemetry with new token */ 
+
+                    } else {
+                        ESP_LOGE(TAG, "Token not found in response! JSON lacks 'credentialsValue'.");
+                    }
+                    cJSON_Delete(root);
+                } else {
+                    ESP_LOGE(TAG, "JSON parse failed for empty or invalid response.");
+                }
             }
         }
-    }
 
-    esp_http_client_cleanup(client);
-    vTaskDelete(NULL);
+        esp_http_client_cleanup(client);
+        vTaskDelete(NULL);
+    }
 }
 
 void tb_start_provisioning(void)
