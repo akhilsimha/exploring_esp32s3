@@ -102,26 +102,33 @@ static esp_err_t tb_send_telemetry(void)
     return tel_err;
 }
 
+
+/* 
+esp_http_client_perform() does NOT automatically store response data, either: 
+- provide an event handler, or
+- manually call esp_http_client_read()
+*/
+
+static char prov_response_buffer[512];
+static int  prov_response_buffer_index = 0;
 static esp_err_t _http_event_handler(esp_http_client_event_t *evt)
 {
-    switch(evt->event_id) {
+    switch (evt->event_id) {
         case HTTP_EVENT_ON_DATA:
-            if (evt->user_data) {
-                char *buffer = (char *)evt->user_data;
-                int current_len = strlen(buffer);
-                /* Calculate space remaining, ensuring one byte for null termination */
-                int copy_len = MIN(evt->data_len, (TB_PROV_RESPONSE_BUFFER_SIZE - 1 - current_len));
-
-                if (copy_len > 0) {
-                    /* Copy data and null-terminate */ 
-                    memcpy(buffer + current_len, evt->data, copy_len);
-                    buffer[current_len + copy_len] = '\0';
+            if (!esp_http_client_is_chunked_response(evt->client)) {
+                int copy_len = evt->data_len;
+                if (prov_response_buffer_index + copy_len < TB_PROV_RESPONSE_BUFFER_SIZE) {
+                    memcpy(prov_response_buffer + prov_response_buffer_index,
+                           evt->data, copy_len);
+                    prov_response_buffer_index += copy_len;
                 }
             }
             break;
-        case HTTP_EVENT_ERROR:
-        case HTTP_EVENT_ON_CONNECTED:
-        case HTTP_EVENT_DISCONNECTED:
+
+        case HTTP_EVENT_ON_FINISH:
+            prov_response_buffer[prov_response_buffer_index] = '\0';
+            break;
+
         default:
             break;
     }
@@ -157,9 +164,11 @@ static void tb_provision_task(void *arg)
         /* Configure and Perform HTTP Request */
         esp_http_client_config_t cfg = {
             .url = "https://demo.thingsboard.io/api/v1/provision",
+            .method = HTTP_METHOD_POST,
+            .timeout_ms = 5000,
             .crt_bundle_attach = esp_crt_bundle_attach,
-            .event_handler = _http_event_handler,      
-            .user_data = prov_response_buffer,     
+            .buffer_size = 4096,
+            .event_handler =_http_event_handler,
         };
 
         esp_http_client_handle_t client = esp_http_client_init(&cfg);
@@ -175,7 +184,14 @@ static void tb_provision_task(void *arg)
             ESP_LOGE(TAG, "HTTP perform failed: %s", esp_err_to_name(err));
         } else {
             int status_code = esp_http_client_get_status_code(client);
-            
+            int cl = esp_http_client_get_content_length(client);
+
+            ESP_LOGI(TAG, "HTTP Status: %d, Content-Length: %d", status_code, cl);
+
+            int len;
+            int total = 0;
+            char body[512] = {0};
+
             if (status_code != 200) {
                 ESP_LOGE(TAG, "Provisioning failed! HTTP Status Code: %d", status_code);
                 /* Error body is in prov_response_buffer */ 
