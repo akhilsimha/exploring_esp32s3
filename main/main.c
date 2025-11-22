@@ -212,7 +212,6 @@ void app_main(void)
     ESP_LOGI("wifi", "IP Address after connecting: %s", ip_str);
 
     /* Thingsboard Device Provisioning */
-    /* TODO: Only do provisioning if not in device list */
     tb_start_provisioning();
 
 
