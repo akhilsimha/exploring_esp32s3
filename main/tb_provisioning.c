@@ -11,15 +11,15 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "esp_crt_bundle.h"
-
 #define TAG "TB_PROVISION"
 
-static bool provisioned = false;
+#define TB_PROV_RESPONSE_BUFFER_SIZE 512
+static char prov_response_buffer[TB_PROV_RESPONSE_BUFFER_SIZE] = {0};
+bool provisioned = false;
 
+char access_token_cache[64] = {0};
 
-static void save_token_to_nvs(const char *token)
-{
+static void save_token_to_nvs(const char *token) {
     nvs_handle_t nvs;
     if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
         nvs_set_str(nvs, NVS_KEY_TOKEN, token);
@@ -31,8 +31,7 @@ static void save_token_to_nvs(const char *token)
     }
 }
 
-static bool load_token_from_nvs()
-{
+static bool load_token_from_nvs() {
     nvs_handle_t nvs;
     size_t len = sizeof(access_token_cache);
 
@@ -50,21 +49,15 @@ static bool load_token_from_nvs()
     return false;
 }
 
-const char* tb_get_access_token(void)
-{
+const char* tb_get_access_token(void) {
     return access_token_cache[0] ? access_token_cache : NULL;
 }
 
-bool tb_is_provisioned(void)
-{
+bool tb_is_provisioned(void) {
     return provisioned;
 }
 
-#define TB_PROV_RESPONSE_BUFFER_SIZE 512
-static char prov_response_buffer[TB_PROV_RESPONSE_BUFFER_SIZE] = {0};
-
-static esp_err_t tb_send_telemetry(void)
-{
+esp_err_t tb_send_telemetry(void) {
     if (!provisioned || access_token_cache[0] == '\0') {
         ESP_LOGE(TAG, "Device not provisioned. Cannot send telemetry.");
         return ESP_FAIL;
@@ -135,8 +128,7 @@ static esp_err_t _http_event_handler(esp_http_client_event_t *evt)
     return ESP_OK;
 }
 
-static void tb_provision_task(void *arg)
-{
+static void tb_provision_task(void *arg) {
     vTaskDelay(pdMS_TO_TICKS(300)); /* Let WiFi settle */
 
     /* Try to load existing token */
@@ -248,13 +240,9 @@ static void tb_provision_task(void *arg)
     ESP_LOGI(TAG, "Provisioned token: %s", access_token_cache);
 
     cJSON_Delete(root);
-
     vTaskDelete(NULL);
 }
 
-
-void tb_start_provisioning(void)
-{
-    // Ensure the task has enough stack size (8192 is good for HTTP/JSON ops)
+void tb_start_provisioning(void) {
     xTaskCreate(tb_provision_task, "tb_prov", 8192, NULL, 5, NULL);
 }

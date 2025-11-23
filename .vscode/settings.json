@@ -18,7 +18,11 @@
     "task.h": "c",
     "led_strip.h": "c",
     "stdio.h": "c",
-    "stdint.h": "c"
+    "stdint.h": "c",
+    "esp_ota_ops.h": "c",
+    "esp_partition.h": "c",
+    "esp_flash_partitions.h": "c",
+    "tb_ota.h": "c"
   },
   "idf.portWin": "COM8"
 }

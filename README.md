@@ -14,6 +14,7 @@ Pending
 [] RTC
 [] OTA
 [] Watchdog Timer
+[] ESP NOW
 
 Target for the Day
 [] Thingsboard Telemetry
@@ -39,3 +40,9 @@ Make sure Memory size is selected correctly in Serial Menu Flash Config
 
 ## What is partial image download ? 
 When this configuration is enabled, firmware image will be downloaded in multiple HTTP requests of specified sizes. 
+
+## Where is the data stored in NVS ? 
+
+
+## What is Package type in Thingsboard ?
+Firmware or Software

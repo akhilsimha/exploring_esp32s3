@@ -14,6 +14,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "tb_provisioning.h"
+#include "tb_ota.h"
 
 #include "credentials.h"
 
@@ -214,53 +215,34 @@ void app_main(void)
     /* Thingsboard Device Provisioning */
     tb_start_provisioning();
 
+    /* Start of TELEMETRY */
 
-    /* Data Telemetry */
-    // char telemetry_url[128];
-    // snprintf(telemetry_url, sizeof(telemetry_url),
-    //         "https://demo.thingsboard.io/api/v1/%s/telemetry", access_token_cache);
+    /* Wait until provisioning completes */ 
+    while (!tb_is_provisioned()) {
+            vTaskDelay(pdMS_TO_TICKS(100)); // 100 ms delay
+    }
 
-    // const char *telemetry_payload = "{\"temperature\":25.4}";
+    tb_generate_url();
 
-    // esp_http_client_config_t telemetry_config = {
-    //     .url = telemetry_url,
-    //     .crt_bundle_attach = esp_crt_bundle_attach,
-    // };
 
-    // esp_http_client_handle_t telemetry_client = esp_http_client_init(&telemetry_config);
-    // esp_http_client_set_method(telemetry_client, HTTP_METHOD_POST);
-    // esp_http_client_set_header(telemetry_client, "Content-Type", "application/json");
-    // esp_http_client_set_post_field(telemetry_client, telemetry_payload, strlen(telemetry_payload));
+    // tb_send_telemetry();
 
-    // esp_err_t tel_err = esp_http_client_perform(telemetry_client);
-    // if (tel_err == ESP_OK) {
-    //     int status = esp_http_client_get_status_code(telemetry_client);
-    //     int content_length = esp_http_client_get_content_length(telemetry_client);
-    //     ESP_LOGI("TELEMETRY", "Status = %d, content_length = %d", status, content_length);
+    /* End of TELEMETRY */
 
-    //     /* Read the body */ 
-    //     char buffer[128] = {0};
-    //     int len = esp_http_client_read_response(telemetry_client, buffer, sizeof(buffer) - 1);
-    //     if (len > 0) {
-    //         buffer[len] = 0;
-    //         ESP_LOGI("TELEMETRY", "Reply body: %s", buffer);
-    //     }
-    // } else {
-    //     ESP_LOGE("TELEMETRY", "Failed to send telemetry: %s", esp_err_to_name(tel_err));
-    // }
-    // esp_http_client_cleanup(telemetry_client);
 
-    /* End of Data Telemetry*/
+    /* Start of OTA */
+    //do_ota();
+    /* End of OTA */
     
     /* Blink LED with freeRTOS */
-    // xTaskCreate(
-    // led_task,          /* Task function */
-    // "LED Task",        /* Name */
-    // 2048,              /* Stack size (bytes) */
-    // led_strip,         /* Parameter (handle to LED) */
-    // 5,                 /* Priority */
-    // NULL               /* Task handle */
-    // );
+    xTaskCreate(
+    led_task,          /* Task function */
+    "LED Task",        /* Name */
+    2048,              /* Stack size (bytes) */
+    led_strip,         /* Parameter (handle to LED) */
+    5,                 /* Priority */
+    NULL               /* Task handle */
+    );
 
     /* LED - END */
 }
