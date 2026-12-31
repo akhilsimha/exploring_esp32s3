@@ -13,9 +13,12 @@
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "tb_provisioning.h"
-#include "tb_ota.h"
 
+/* Enable the below for Thingsboard */
+// #include "tb_provisioning.h"
+// #include "tb_ota.h"
+
+/* Store the credential in the below file - DO NOT UPLOAD TO GITHUB */
 #include "credentials.h"
 
 #define LED_STRIP_GPIO          (48)
@@ -25,9 +28,7 @@
 
 static const char* TAG = "main";
 
-
-void led_task(void *pvParameters)
-{
+void led_task(void *pvParameters) {
     led_strip_handle_t led_strip = (led_strip_handle_t)pvParameters;
     bool led_on = false;
 
@@ -212,28 +213,6 @@ void app_main(void)
 
     ESP_LOGI("wifi", "IP Address after connecting: %s", ip_str);
 
-    /* Thingsboard Device Provisioning */
-    tb_start_provisioning();
-
-    /* Start of TELEMETRY */
-
-    /* Wait until provisioning completes */ 
-    while (!tb_is_provisioned()) {
-            vTaskDelay(pdMS_TO_TICKS(100)); // 100 ms delay
-    }
-
-    tb_generate_url();
-
-
-    // tb_send_telemetry();
-
-    /* End of TELEMETRY */
-
-
-    /* Start of OTA */
-    //do_ota();
-    /* End of OTA */
-    
     /* Blink LED with freeRTOS */
     xTaskCreate(
     led_task,          /* Task function */

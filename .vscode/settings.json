@@ -24,5 +24,7 @@
     "esp_flash_partitions.h": "c",
     "tb_ota.h": "c"
   },
-  "idf.portWin": "COM8"
+  "idf.portWin": "COM8",
+  "idf.currentSetup": "C:\\Users\\akhil\\esp\\esp-idf",
+  "idf.port": "COM3"
 }

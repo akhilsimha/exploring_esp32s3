@@ -24,8 +24,7 @@ static esp_err_t _http_client_init_cb(esp_http_client_handle_t http_client)
     return err;
 }
 
-void do_ota(void)
-{
+void do_ota(void) {
         /* update handle : set by esp_ota_begin(), must be freed via esp_ota_end() */
     esp_ota_handle_t update_handle = 0 ;
     const esp_partition_t *update_partition = NULL;
@@ -100,8 +99,7 @@ void do_ota(void)
 }
 
 /* open -> write -> fetch -> read */
-static esp_err_t tb_fetch_fw_info(void)
-{
+static esp_err_t tb_fetch_fw_info(void) {
     char url[256];
     ESP_LOGI(TAG, "Using access token: %s", access_token_cache);
 

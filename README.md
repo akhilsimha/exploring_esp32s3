@@ -1,32 +1,28 @@
 # Exploring ESP32S3
 
 # Peripherals
-Integrated
-[+] Logging
-[+] LED
-[+] freeRTOS
-[+] Access Point
-[+] HTTP Server
-[] WiFi
+Integrated <br> 
+[+] Logging <br> 
+[+] LED <br> 
+[+] freeRTOS <br> 
+[+] Access Point <br> 
+[+] HTTP Server <br> 
+[ ] WiFi <br> 
 
-Pending
-[] BLE
-[] RTC
-[] OTA
-[] Watchdog Timer
-[] ESP NOW
-
-Target for the Day
-[] Thingsboard Telemetry
-[] Use assert function
+Pending<br>
+[ ] BLE <br> 
+[ ] RTC <br> 
+[ ] OTA using GitHub <br> 
+[ ] Watchdog Timer <br> 
+[ ] ESP NOW <br> 
 
 
 # References
 LED Toggling - Blink LED with RMT
 
-Resources:
+Resources:<br> 
 https://components.espressif.com/component/espressif/led_strip
-https://github.com/espressif/esp-idf/tree/v5.5.1/examples/peripherals/rmt/led_strip
+https://github.com/espressif/esp-idf/tree/v5.5.1/examples/peripherals/rmt/led_strip<br> 
 https://github.com/espressif/esp-idf/blob/master/examples/protocols/esp_http_client/main/esp_http_client_example.c#L65
 
 Run: `idf.py add-dependency "espressif/led_strip^3.0.2"`
