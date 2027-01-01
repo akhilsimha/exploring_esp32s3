@@ -50,7 +50,7 @@ static bool is_newer(const char *remote, const char *local)
     return false;   // same version
 }
 
-#define OTA_URL "https://github.com/akhilsimha/exploring_esp32s3/releases/latest/download/exploring_esp32s3.bin"
+#define OTA_URL "https://github.com/akhilsimha/exploring_esp32s3/releases/latest/download/firmware.bin"
 
 static void ota_task(void *arg)
 {
@@ -71,17 +71,49 @@ static void ota_task(void *arg)
     }
 
     esp_app_desc_t remote;
+    const esp_app_desc_t *local = esp_app_get_description();
+
     err = esp_https_ota_get_img_desc(handle, &remote);
-    if (err == ESP_OK) {
-        const esp_app_desc_t *local = esp_app_get_description();
-        ESP_LOGI("OTA", "Local: %s, GitHub: %s", local->version, remote.version);
-        ESP_LOGI("OTA", "%s", is_newer(remote.version, local->version)
-                              ? "Update available" : "Already up to date");
-    } else {
+    if (err != ESP_OK) {
         ESP_LOGE("OTA", "Could not read version: %s", esp_err_to_name(err));
+        esp_https_ota_abort(handle);
+        vTaskDelete(NULL);
     }
 
-    esp_https_ota_abort(handle);   // only checking for now, nothing is flashed
+    ESP_LOGI("OTA", "Local: %s, GitHub: %s", local->version, remote.version);
+    if (!is_newer(remote.version, local->version)) {
+        ESP_LOGI("OTA", "Already up to date");
+        esp_https_ota_abort(handle);
+        vTaskDelete(NULL);
+    }
+
+    ESP_LOGI("OTA", "Updating...");
+    int total = esp_https_ota_get_image_size(handle);
+    int last = -10;
+
+    // each call downloads one chunk and writes it to the other slot
+    while ((err = esp_https_ota_perform(handle)) == ESP_ERR_HTTPS_OTA_IN_PROGRESS) {
+        int pct = total > 0 ? (int)((int64_t)esp_https_ota_get_image_len_read(handle) * 100 / total) : 0;
+        if (pct >= last + 10) {
+            ESP_LOGI("OTA", "%d%%", pct);
+            last = pct;
+        }
+    }
+
+    if (err != ESP_OK || !esp_https_ota_is_complete_data_received(handle)) {
+        ESP_LOGE("OTA", "Download failed: %s", esp_err_to_name(err));
+        esp_https_ota_abort(handle);
+        vTaskDelete(NULL);
+    }
+
+    // verifies the image, then tells otadata to boot the new slot
+    err = esp_https_ota_finish(handle);
+    if (err == ESP_OK) {
+        ESP_LOGI("OTA", "Success, rebooting");
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        esp_restart();
+    }
+    ESP_LOGE("OTA", "Finish failed: %s", esp_err_to_name(err));
     vTaskDelete(NULL);
 }
 
@@ -283,9 +315,11 @@ void app_main(void)
     ESP_LOGI("OTA", "Next update goes to: %s at 0x%" PRIx32, next->label, next->address);
     const esp_app_desc_t *app = esp_app_get_description();
     ESP_LOGI("OTA", "Firmware version: %s", app->version);
-    ESP_LOGI("OTA", "1.0.1 newer?  %d", is_newer("1.0.1", app->version));
-    ESP_LOGI("OTA", "1.0.0 newer?  %d", is_newer("1.0.0", app->version));
-    ESP_LOGI("OTA", "0.9.9 newer?  %d", is_newer("0.9.9", app->version));
+    // ESP_LOGI("OTA", "1.0.1 newer?  %d", is_newer("1.0.1", app->version));
+    // ESP_LOGI("OTA", "1.0.0 newer?  %d", is_newer("1.0.0", app->version));
+    // ESP_LOGI("OTA", "0.9.9 newer?  %d", is_newer("0.9.9", app->version));
+
+    ESP_LOGI("OTA", "URL: [%s]", OTA_URL);
 
     /* Blink LED with freeRTOS */
     xTaskCreate(
