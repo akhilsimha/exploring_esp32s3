@@ -1,8 +1,11 @@
 #include <stdio.h>
+#include <stdbool.h>
 
 #include "esp_log.h"
 #include "led_strip.h"
 #include "driver/rmt_tx.h"
+
+#include "esp_app_desc.h"
 
 #include "esp_wifi.h"
 #include "nvs_flash.h"
@@ -11,15 +14,21 @@
 #include "cJSON.h"
 #include "esp_crt_bundle.h"
 
+#include "esp_ota_ops.h"
+
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+#include "esp_http_client.h"
+#include "esp_https_ota.h"
+#include "esp_crt_bundle.h"
 
 /* Enable the below for Thingsboard */
 // #include "tb_provisioning.h"
 // #include "tb_ota.h"
 
 /* Store the credential in the below file - DO NOT UPLOAD TO GITHUB */
-#include "credentials.h"
+// #include "credentials.h"
 
 #define LED_STRIP_GPIO          (48)
 #define LED_STRIP_LED_NUMBERS   (1)
@@ -27,6 +36,54 @@
 #define LED_STRIP_RES_HZ        (10 * 1000 * 1000)
 
 static const char* TAG = "main";
+
+// true only if 'remote' is newer than 'local' (format: major.minor.patch)
+static bool is_newer(const char *remote, const char *local)
+{
+    int r[3], l[3];
+    if (sscanf(remote, "%d.%d.%d", &r[0], &r[1], &r[2]) != 3) return false;
+    if (sscanf(local,  "%d.%d.%d", &l[0], &l[1], &l[2]) != 3) return false;
+
+    for (int i = 0; i < 3; i++) {
+        if (r[i] != l[i]) return r[i] > l[i];
+    }
+    return false;   // same version
+}
+
+#define OTA_URL "https://github.com/akhilsimha/exploring_esp32s3/releases/latest/download/exploring_esp32s3.bin"
+
+static void ota_task(void *arg)
+{
+    esp_http_client_config_t http_cfg = {
+        .url = OTA_URL,
+        .crt_bundle_attach = esp_crt_bundle_attach,  // validates the server certificate
+        .timeout_ms = 15000,
+        .buffer_size = 4096,      // GitHub redirects to a very long URL
+        .buffer_size_tx = 4096,
+    };
+    esp_https_ota_config_t ota_cfg = { .http_config = &http_cfg };
+    esp_https_ota_handle_t handle = NULL;
+
+    esp_err_t err = esp_https_ota_begin(&ota_cfg, &handle);
+    if (err != ESP_OK) {
+        ESP_LOGE("OTA", "Connection failed: %s", esp_err_to_name(err));
+        vTaskDelete(NULL);
+    }
+
+    esp_app_desc_t remote;
+    err = esp_https_ota_get_img_desc(handle, &remote);
+    if (err == ESP_OK) {
+        const esp_app_desc_t *local = esp_app_get_description();
+        ESP_LOGI("OTA", "Local: %s, GitHub: %s", local->version, remote.version);
+        ESP_LOGI("OTA", "%s", is_newer(remote.version, local->version)
+                              ? "Update available" : "Already up to date");
+    } else {
+        ESP_LOGE("OTA", "Could not read version: %s", esp_err_to_name(err));
+    }
+
+    esp_https_ota_abort(handle);   // only checking for now, nothing is flashed
+    vTaskDelete(NULL);
+}
 
 void led_task(void *pvParameters) {
     led_strip_handle_t led_strip = (led_strip_handle_t)pvParameters;
@@ -141,19 +198,22 @@ void app_main(void)
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifi_event_handler, NULL);
     esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wifi_event_handler, NULL);
 
-    wifi_config_t wifi_config = {
-        .ap = {
-            .ssid = "MyESP32_AP",
-            .ssid_len = 0,
-            .channel = 1,
-            .password = "12345678",
-            .max_connection = 4,
-            .authmode = WIFI_AUTH_WPA_WPA2_PSK
-        },
-    };
 
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
+
+    // wifi_config_t wifi_config = {
+    //     .ap = {
+    //         .ssid = "MyESP32_AP",
+    //         .ssid_len = 0,
+    //         .channel = 1,
+    //         .password = "12345678",
+    //         .max_connection = 4,
+    //         .authmode = WIFI_AUTH_WPA_WPA2_PSK
+    //     },
+    // };
+
+    // ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &wifi_config));
+
     ESP_ERROR_CHECK(esp_wifi_start());
 
     ESP_LOGI("Access Point", "AP Started. SSID: %s", "MyESP32_AP");
@@ -185,17 +245,21 @@ void app_main(void)
     // httpd_register_uri_handler(server, &another_uri);
     /* End of Access Point */
 
-    /* Connect to WiFi */
-    wifi_config_t wifi_config_wifi = {
-        .sta = {
-            .ssid = WIFI_NAME,
-            .password = WIFI_PASSWORD,
-            .threshold.authmode = WIFI_AUTH_WPA2_PSK,
-        },
-    };
+
 
     esp_wifi_set_mode(WIFI_MODE_STA);
-    esp_wifi_set_config(WIFI_IF_STA, &wifi_config_wifi);
+    /* The below line also saves the credentials to NVS */
+
+    // /* Connect to WiFi */
+    // wifi_config_t wifi_config_wifi = {
+    //     .sta = {
+    //         .ssid = WIFI_NAME,
+    //         .password = WIFI_PASSWORD,
+    //         .threshold.authmode = WIFI_AUTH_WPA2_PSK,
+    //     },
+    // };
+    // esp_wifi_set_config(WIFI_IF_STA, &wifi_config_wifi);
+
     esp_wifi_start();
     
     xEventGroupWaitBits(wifi_event_group,
@@ -213,6 +277,16 @@ void app_main(void)
 
     ESP_LOGI("wifi", "IP Address after connecting: %s", ip_str);
 
+    const esp_partition_t *running = esp_ota_get_running_partition();
+    const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
+    ESP_LOGI("OTA", "Running from: %s at 0x%" PRIx32, running->label, running->address);
+    ESP_LOGI("OTA", "Next update goes to: %s at 0x%" PRIx32, next->label, next->address);
+    const esp_app_desc_t *app = esp_app_get_description();
+    ESP_LOGI("OTA", "Firmware version: %s", app->version);
+    ESP_LOGI("OTA", "1.0.1 newer?  %d", is_newer("1.0.1", app->version));
+    ESP_LOGI("OTA", "1.0.0 newer?  %d", is_newer("1.0.0", app->version));
+    ESP_LOGI("OTA", "0.9.9 newer?  %d", is_newer("0.9.9", app->version));
+
     /* Blink LED with freeRTOS */
     xTaskCreate(
     led_task,          /* Task function */
@@ -222,6 +296,8 @@ void app_main(void)
     5,                 /* Priority */
     NULL               /* Task handle */
     );
+
+    xTaskCreate(ota_task, "ota", 8192, NULL, 5, NULL);
 
     /* LED - END */
 }
