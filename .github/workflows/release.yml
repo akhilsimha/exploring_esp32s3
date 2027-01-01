@@ -1,0 +1,33 @@
+name: Release firmware
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Check that the tag matches PROJECT_VER
+        run: |
+          VER=$(grep -oP 'set\(PROJECT_VER "\K[^"]+' CMakeLists.txt)
+          echo "Tag: $GITHUB_REF_NAME, PROJECT_VER: $VER"
+          [ "$GITHUB_REF_NAME" = "v$VER" ] || { echo "::error::Version mismatch"; exit 1; }
+
+      - name: Build
+        run: |
+          docker run --rm -v "$PWD:/project" -w /project \
+            -u $UID -e HOME=/tmp -e IDF_GIT_SAFE_DIR=/project \
+            espressif/idf:v5.2.3 idf.py set-target esp32s3 build
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/exploring_esp32s3.bin firmware.bin
+          gh release create "$GITHUB_REF_NAME" firmware.bin --generate-notes
